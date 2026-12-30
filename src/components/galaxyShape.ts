@@ -104,8 +104,8 @@ export function createStars({ stars }: GalaxyMaps, count: number) {
       // 중심으로 갈수록 하얗게, 그리고 별마다 조금씩 다른 색
       const white = Math.min(1, Math.exp(-distance / 5) + Math.random() ** 4 * 0.3);
       color = rgb.map((channel) => channel / peak + (1 - channel / peak) * white);
-      // 젊은 별과 성운은 얇은 층, 나머지는 두툼한 층
-      const thickness = Math.random() < 0.8 ? 0.16 + distance * 0.005 : 0.6 + distance * 0.025;
+      // 젊은 별과 성운은 얇은 층, 나머지는 두툼한 층. 바깥쪽이 두꺼우면 나선팔이 뭉개져 보인다
+      const thickness = Math.random() < 0.88 ? 0.14 : 0.65;
       height = gauss() * (thickness + Math.exp(-distance / 4) * 1.4);
       position = [x, warp(x, z) + height, z];
       size *= 0.8 + (peak / 255) * 0.5;
