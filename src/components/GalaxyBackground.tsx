@@ -50,9 +50,6 @@ const GalaxyBackground: React.FC = () => {
       fragmentShader: toneFragmentShader,
     }));
 
-    // 별을 밀어내는 위치. 마우스를 움직이기 전에는 화면 밖에 둔다
-    const cursor = new THREE.Vector2(9, 9);
-    const mouse = cursor.clone();
     const pixelsPerUnit = { value: 1 };
     const scale = { value: 1 };
     const createStarMaterial = (brightness: number) => new THREE.ShaderMaterial({
@@ -61,7 +58,6 @@ const GalaxyBackground: React.FC = () => {
       uniforms: {
         uScale: scale,
         uBrightness: { value: brightness },
-        uMouse: { value: mouse },
       },
       blending: THREE.AdditiveBlending,
       transparent: true,
@@ -82,9 +78,11 @@ const GalaxyBackground: React.FC = () => {
       depthWrite: false,
     });
 
-    // 은하는 자기 축으로 돌고, 바깥 그룹은 기울기를 천천히 바꾼다
+    // 보는 각도는 고정하고, 은하만 자기 축으로 천천히 돈다
     const galaxy = new THREE.Group();
+    galaxy.rotation.y = 0.64;
     const tilt = new THREE.Group();
+    tilt.rotation.set(0.873, 0, -0.38);
     tilt.add(galaxy);
     scene.add(tilt);
 
@@ -115,30 +113,10 @@ const GalaxyBackground: React.FC = () => {
     });
 
     const clock = new THREE.Clock();
-    const targetMouse = new THREE.Vector2(0, 0);
-
-    const handleMouseMove = (e: MouseEvent) => {
-      targetMouse.x = (e.clientX / window.innerWidth) * 2 - 1;
-      targetMouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
-      cursor.copy(targetMouse);
-    };
-    window.addEventListener('mousemove', handleMouseMove);
-
     let animationFrameId: number;
 
     const animate = () => {
-      const delta = clock.getDelta();
-      const time = clock.elapsedTime;
-
-      mouse.lerp(cursor, 0.05);
-      camera.position.x += (targetMouse.x * 12 - camera.position.x) * 0.03;
-      camera.position.y += (targetMouse.y * 10 - camera.position.y) * 0.03;
-      camera.lookAt(0, 0, 0);
-
-      galaxy.rotation.y += delta * 0.015;
-      tilt.rotation.x = 0.88 + Math.sin(time * 0.11) * 0.22;
-      tilt.rotation.z = -0.38 + Math.sin(time * 0.08) * 0.14;
-
+      galaxy.rotation.y += clock.getDelta() * 0.015;
       composer.render();
       animationFrameId = requestAnimationFrame(animate);
     };
@@ -152,7 +130,7 @@ const GalaxyBackground: React.FC = () => {
 
       camera.aspect = width / height;
       // 세로로 긴 화면에서는 물러서서 은하가 더 많이 보이게 한다
-      camera.position.z = 50 * Math.min(1.6, Math.max(1, 1.2 / camera.aspect));
+      camera.position.z = 50.9 * Math.min(1.6, Math.max(1, 1.2 / camera.aspect));
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
       camera.setViewOffset(width, height, (-CONTENT_LEFT_REM * rem) / 2, 0, width, height);
 
@@ -174,7 +152,6 @@ const GalaxyBackground: React.FC = () => {
     return () => {
       disposed = true;
       cancelAnimationFrame(animationFrameId);
-      window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('resize', handleResize);
       geometries.forEach((geometry) => geometry.dispose());
       [starMaterial, skyMaterial, dustMaterial].forEach((material) => material.dispose());

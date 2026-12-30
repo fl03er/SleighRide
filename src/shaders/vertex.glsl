@@ -1,6 +1,5 @@
 uniform float uScale;
 uniform float uBrightness;
-uniform vec2 uMouse;
 
 attribute vec3 aColor;
 attribute float aSize;
@@ -17,13 +16,6 @@ float discLight(float size) {
 
 void main() {
     vec4 viewPosition = modelViewMatrix * vec4(position, 1.0);
-
-    // 커서가 있는 화면 위치 주변의 별만 부드럽게 밀어낸다
-    vec2 center = vec2(projectionMatrix[2][0], projectionMatrix[2][1]);
-    vec2 mouseView = (uMouse + center) * -viewPosition.z / vec2(projectionMatrix[0][0], projectionMatrix[1][1]);
-    vec2 away = viewPosition.xy - mouseView;
-    viewPosition.xy += away * 0.2 * exp(-dot(away, away) / 30.0);
-
     gl_Position = projectionMatrix * viewPosition;
 
     // 기준 화면에서의 별 크기와 밝기. 너무 작은 별은 움직일 때 깜빡이므로 크기 대신 밝기를 줄인다
