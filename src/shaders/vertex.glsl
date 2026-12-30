@@ -2,11 +2,11 @@ uniform float uTime;
 uniform float uPixelRatio;
 uniform vec2 uMouse; 
 
+attribute vec3 aColor;
 attribute vec3 aRandom;
 attribute float aSize;
 
-varying vec3 vPosition;
-varying float vNoise;
+varying vec3 vColor;
 varying vec3 vRandom; 
 
 vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -73,42 +73,21 @@ float fbm(vec3 x) {
 }
 
 void main() {
+    vColor = aColor;
+    vRandom = aRandom;
+
     vec3 newPosition = position;
-    vRandom = aRandom; 
+    float noise = fbm(position * 0.15 + uTime * 0.05);
+    vec3 dir = length(position) > 0.0001 ? normalize(position) : vec3(0.0, 1.0, 0.0);
+    newPosition += dir * noise * 0.4;
 
-    float time = uTime; 
+    vec4 viewPosition = viewMatrix * modelMatrix * vec4(newPosition, 1.0);
 
-    float distanceToCenter = length(newPosition.xz);
-    float twistAngle = distanceToCenter * 0.15; 
-    
-    float cosA = cos(twistAngle);
-    float sinA = sin(twistAngle);
-    
-    float rotX = newPosition.x * cosA - newPosition.z * sinA;
-    float rotZ = newPosition.x * sinA + newPosition.z * cosA;
-    newPosition.x = rotX;
-    newPosition.z = rotZ;
-    
-    float mouseEffect = snoise(vec3(newPosition.xy * 0.3, uMouse.x * uMouse.y));
-    float noise = fbm(newPosition * 0.15 + time * 0.05 + mouseEffect * 0.5); 
-    
-    vec3 dir = length(newPosition) > 0.0001 ? normalize(newPosition) : vec3(0.0, 1.0, 0.0);
-    newPosition += dir * noise * 0.2; 
-    
-    float distToMouse = distance(uMouse, newPosition.xy / 10.0);
-    float repulsion = smoothstep(1.0, 0.0, distToMouse);
-    vec2 dirXY = length(newPosition.xy) > 0.0001 ? normalize(newPosition.xy) : vec2(1.0, 0.0);
-    newPosition += vec3(dirXY, 0.0) * repulsion * 1.5;
+    // 커서가 있는 화면 위치 주변의 별만 부드럽게 밀어낸다
+    vec2 mouseView = uMouse * -viewPosition.z / vec2(projectionMatrix[0][0], projectionMatrix[1][1]);
+    vec2 away = viewPosition.xy - mouseView;
+    viewPosition.xy += away * 0.25 * exp(-dot(away, away) / 30.0);
 
-    vec4 modelPosition = modelMatrix * vec4(newPosition, 1.0);
-    vec4 viewPosition = viewMatrix * modelPosition;
-    vec4 projectedPosition = projectionMatrix * viewPosition;
-
-    gl_Position = projectedPosition;
-
-    gl_PointSize = aSize * 15.0 * uPixelRatio; 
-    gl_PointSize *= (1.0 / -viewPosition.z);
-
-    vPosition = newPosition;
-    vNoise = noise;
+    gl_Position = projectionMatrix * viewPosition;
+    gl_PointSize = aSize * 15.0 * uPixelRatio / -viewPosition.z;
 }

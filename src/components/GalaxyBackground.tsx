@@ -5,12 +5,14 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import vertexShader from '../shaders/vertex.glsl?raw';
 import fragmentShader from '../shaders/fragment.glsl?raw';
+import { createGalaxy } from './galaxyShape';
 
 const GalaxyBackground: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!containerRef.current) return;
+    const container = containerRef.current;
+    if (!container) return;
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
@@ -21,7 +23,7 @@ const GalaxyBackground: React.FC = () => {
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(window.devicePixelRatio); 
     renderer.setClearColor(0x000000); 
-    containerRef.current.appendChild(renderer.domElement);
+    container.appendChild(renderer.domElement);
 
     const composer = new EffectComposer(renderer);
     composer.setPixelRatio(window.devicePixelRatio);
@@ -30,62 +32,10 @@ const GalaxyBackground: React.FC = () => {
 
     const count = 200000;
     const geometry = new THREE.BufferGeometry();
-    const positions = new Float32Array(count * 3);
-    const randomness = new Float32Array(count * 3);
-    const sizes = new Float32Array(count);
-
-    for (let i = 0; i < count; i++) {
-      const i3 = i * 3;
-      const type = Math.random();
-      const minRadius = 4.0; 
-
-      if (type < 0.6) { 
-        const radius = Math.pow(Math.random(), 2.0) * 20.0 + minRadius;
-        const angle = Math.random() * Math.PI * 2;
-        
-        const stretchX = 1.0 + Math.max(0, Math.cos(angle)) * 0.45;
-
-        positions[i3] = Math.cos(angle) * radius * 1.8 * stretchX; 
-        positions[i3 + 1] = (Math.random() - 0.5) * 3.5 * (1.0 - minRadius/radius); 
-        positions[i3 + 2] = Math.sin(angle) * radius * 0.5;
-        
-        sizes[i] = Math.random() * 1.0 + 0.2;
-
-      } else if (type < 0.85) {
-        const isTop = Math.random() > 0.5 ? 1 : -1;
-        const height = Math.pow(Math.random(), 1.2) * 35.0 + minRadius; 
-        const spread = height * 0.3 + 1.0; 
-        
-        const angle = Math.random() * Math.PI * 2;
-        const r = Math.random() * spread;
-
-        const heightRatio = (height - minRadius) / 35.0; 
-        const bendX = Math.pow(heightRatio, 2.0) * 15.0; 
-
-        positions[i3] = Math.cos(angle) * r - (bendX * isTop);
-        positions[i3 + 1] = height * isTop;
-        positions[i3 + 2] = Math.sin(angle) * r;
-
-        sizes[i] = Math.random() * 1.2 + 0.3; 
-
-      } else {
-        const r = Math.pow(Math.random(), 1.5) * 100.0 + 15.0;
-        const theta = Math.random() * Math.PI * 2; 
-        const phi = Math.acos(Math.random() * 2 - 1); 
-
-        positions[i3] = r * Math.sin(phi) * Math.cos(theta);
-        positions[i3 + 1] = r * Math.sin(phi) * Math.sin(theta);
-        positions[i3 + 2] = r * Math.cos(phi);
-
-        sizes[i] = Math.random() * 0.5 + 0.1;
-      }
-
-      randomness[i3] = Math.random();
-      randomness[i3 + 1] = Math.random();
-      randomness[i3 + 2] = Math.random();
-    }
+    const { positions, colors, randomness, sizes } = createGalaxy(count);
 
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
     geometry.setAttribute('aRandom', new THREE.BufferAttribute(randomness, 3));
     geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
 
@@ -96,8 +46,6 @@ const GalaxyBackground: React.FC = () => {
         uTime: { value: 0 },
         uPixelRatio: { value: window.devicePixelRatio },
         uMouse: { value: new THREE.Vector2(0, 0) },
-        uColorBase: { value: new THREE.Color('#ffffff') }, 
-        uColorRim: { value: new THREE.Color('#ff55aa') }, 
       },
       transparent: true,
       blending: THREE.AdditiveBlending,
@@ -106,8 +54,8 @@ const GalaxyBackground: React.FC = () => {
 
     const points = new THREE.Points(geometry, material);
     
-    points.rotation.z = -Math.PI / 6; 
-    points.rotation.x = Math.PI / 8;
+    points.rotation.z = -Math.PI / 7;
+    points.rotation.x = Math.PI / 3.6;
 
     scene.add(points);
 
@@ -123,8 +71,8 @@ const GalaxyBackground: React.FC = () => {
     let animationFrameId: number;
 
     const animate = () => {
-      const elapsedTime = clock.getElapsedTime();
       const delta = clock.getDelta();
+      const elapsedTime = clock.elapsedTime;
       
       material.uniforms.uTime.value = elapsedTime * 0.1; 
       material.uniforms.uMouse.value.lerp(targetMouse, 0.05);
@@ -151,13 +99,14 @@ const GalaxyBackground: React.FC = () => {
     window.addEventListener('resize', handleResize);
 
     return () => {
+      cancelAnimationFrame(animationFrameId);
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('resize', handleResize);
       renderer.dispose();
       composer.dispose();
       geometry.dispose();
       material.dispose();
-      if (containerRef.current) containerRef.current.removeChild(renderer.domElement);
+      container.removeChild(renderer.domElement);
     };
   }, []);
 
