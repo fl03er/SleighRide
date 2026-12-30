@@ -27,17 +27,17 @@ const RotatingBackground = () => {
   }
 
   return (
-    <div className="absolute inset-0 z-0 overflow-hidden bg-[#0a0a0b]">
+    // 왼쪽 메뉴에 붙도록 1.5rem 넓히고, 사진도 오른쪽으로 똑같이 넓혀서 가운데는 문구와 맞춘다
+    <div className="absolute inset-y-0 right-0 -left-6 z-0 overflow-hidden bg-[#0a0a0b]">
       {images.map((src, i) => (
         <div
           key={src}
-          className={`absolute inset-0 bg-cover bg-center transition-opacity duration-2000 ease-in-out ${
-            i === index ? "opacity-40" : "opacity-0"
+          className={`absolute inset-y-0 left-0 -right-6 bg-cover bg-bottom transition-opacity duration-2000 ease-in-out ${
+            i === index ? "opacity-100" : "opacity-0"
           }`}
           style={{ backgroundImage: `url(${src})` }}
         />
       ))}
-      <div className="absolute inset-0 bg-black/60 z-[1]" />
     </div>
   );
 };

@@ -52,13 +52,14 @@ function App() {
       </aside>
 
       <div className="flex-1 ml-24 relative">
-        <section className="h-screen relative flex flex-col">
+        {/* 사진 위에서는 글자 그림자로 읽히게 한다 */}
+        <section className={`h-screen relative flex flex-col ${isCustomBg ? '' : '[text-shadow:0_0_2px_rgba(0,0,0,0.9),0_0_6px_rgba(0,0,0,0.6),0_0_16px_rgba(0,0,0,0.6)]'}`}>
           
           {/* [4] Hero 섹션 배경: 은하수 모드가 아닐 때(false)만 사진 배경 렌더링 */}
           {!isCustomBg && <RotatingBackground />}
           
           <nav className="h-20 flex items-center px-10 z-20">
-  <span className="text-xs font-semi uppercase tracking-[0.4em] text-white/70">
+  <span className={`text-xs font-semi uppercase tracking-[0.4em] ${isCustomBg ? 'text-white/70' : 'text-white'}`}>
     Personal Archive
   </span>
 </nav>
@@ -87,11 +88,12 @@ function App() {
               
             </h1>
             
-            <p className="text-[10px] md:text-xs text-white max-w-xl font-semi tracking-[0.4em] uppercase text-glow-white drop-shadow-[0_0_10px_rgba(255,255,255,0.5)] animate-pulse-glow mt-12">
+            <p className={`text-[10px] md:text-xs text-white max-w-xl font-semi tracking-[0.4em] uppercase text-glow-white mt-12 ${isCustomBg ? 'animate-pulse-glow drop-shadow-[0_0_10px_rgba(255,255,255,0.5)]' : ''}`}>
               WRITING DOWN ABOUT PHOTOGRAPH / GEAR / BOOK
             </p>
             
-            <div className="absolute bottom-16 flex flex-col items-center z-20 opacity-30">
+            {/* 사진 모드에서는 사진 아래쪽에 적힌 촬영 정보와 겹치지 않게 올린다 */}
+            <div className={`absolute flex flex-col items-center z-20 ${isCustomBg ? 'bottom-16 opacity-30' : 'bottom-[max(4rem,7vw,10vh)]'}`}>
               <span className="text-[10px] font-bold tracking-[0.4em] uppercase text-white mb-2">Scroll Down</span>
               <span className="text-2xl animate-bounce">∨</span>
             </div>
