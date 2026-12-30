@@ -1,137 +1,149 @@
-import { SimplexNoise } from 'three/examples/jsm/math/SimplexNoise.js';
+import mapUrl from '../assets/galaxy/galaxy-map.webp';
+import dustUrl from '../assets/galaxy/galaxy-dust.webp';
 
-// 은하 모양을 조절하는 값들
-const DISK_RADIUS = 36; // 원반 끝 반지름
-const DISK_SCALE = 7; // 클수록 별이 바깥까지 퍼짐
-const ARM_PITCH = 0.32; // 나선팔이 벌어지는 정도 (라디안, 클수록 느슨함)
-const ARM_START = 3; // 나선팔이 시작되는 반지름
-const KNOT_COUNT = 110; // 나선팔 위 성단 개수
+// 별의 위치와 색은 허블 우주망원경이 찍은 M51(소용돌이 은하) 사진에서 뽑은 밀도 지도를 따른다.
+// 원본: NASA, ESA, S. Beckwith (STScI), and The Hubble Heritage Team (STScI/AURA), CC BY 4.0
+//       https://esahubble.org/images/heic0506a/ (밝기·색 보정, 동반은하와 앞쪽 별 제거)
 
-type RGB = [number, number, number];
-const CORE: RGB = [1.0, 0.78, 0.62];
-const PINK: RGB = [1.0, 0.33, 0.62];
-const PALE: RGB = [0.78, 0.82, 1.0];
-const HOT: RGB = [1.0, 0.22, 0.5];
+const HALF_SIZE = 36; // 지도 가장자리까지의 거리 (은하 반지름은 이보다 조금 작음)
+const WARP = 3.2; // 원반 바깥쪽이 위아래로 휘는 높이
 
-const mix = (a: RGB, b: RGB, t: number): RGB => [
-  a[0] + (b[0] - a[0]) * t,
-  a[1] + (b[1] - a[1]) * t,
-  a[2] + (b[2] - a[2]) * t,
-];
+export interface PointCloud {
+  positions: Float32Array;
+  colors: Float32Array;
+  sizes: Float32Array;
+}
 
-const smoothstep = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
+const createCloud = (count: number): PointCloud => ({
+  positions: new Float32Array(count * 3),
+  colors: new Float32Array(count * 3),
+  sizes: new Float32Array(count),
+});
 
 const gauss = () =>
   Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(Math.random() * Math.PI * 2);
 
-export function createGalaxy(count: number) {
-  const positions = new Float32Array(count * 3);
-  const colors = new Float32Array(count * 3);
-  const randomness = new Float32Array(count * 3);
-  const sizes = new Float32Array(count);
+async function loadPixels(url: string) {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const context = canvas.getContext('2d', { willReadFrequently: true })!;
+  context.drawImage(image, 0, 0);
+  return { size: image.width, data: context.getImageData(0, 0, image.width, image.height).data };
+}
 
-  const noise = new SimplexNoise();
-  const fbm = (x: number, z: number) =>
-    noise.noise(x, z) * 0.55 + noise.noise(x * 2.1, z * 2.1) * 0.3 + noise.noise(x * 4.3, z * 4.3) * 0.15;
+export const loadGalaxyMaps = async () => {
+  const [stars, dust] = await Promise.all([loadPixels(mapUrl), loadPixels(dustUrl)]);
+  return { stars, dust };
+};
 
-  // 면적당 별 밀도가 지수적으로 줄어드는 분포: 중심이 빽빽하고 바깥으로 갈수록 끊기는 선 없이 옅어진다
-  const diskRadius = () => {
-    let r;
-    do {
-      r = -DISK_SCALE * Math.log((1 - Math.random()) * (1 - Math.random()));
-    } while (r > DISK_RADIUS * (0.75 + Math.random() * 0.25));
-    return r;
+type Pixels = Awaited<ReturnType<typeof loadPixels>>;
+export type GalaxyMaps = Awaited<ReturnType<typeof loadGalaxyMaps>>;
+
+// 밝은 픽셀일수록 자주 뽑는다
+function createSampler({ size, data }: Pixels, power: number) {
+  const cumulative = new Float64Array(size * size);
+  let total = 0;
+  for (let i = 0; i < cumulative.length; i++) {
+    const light = Math.max(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]) / 255;
+    total += light < 0.03 ? 0 : light ** power;
+    cumulative[i] = total;
+  }
+  return () => {
+    const target = Math.random() * total;
+    let low = 0;
+    let high = cumulative.length - 1;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (cumulative[mid] < target) low = mid + 1;
+      else high = mid;
+    }
+    return {
+      pixel: low * 4,
+      x: (((low % size) + Math.random()) / size - 0.5) * 2 * HALF_SIZE,
+      z: ((Math.floor(low / size) + Math.random()) / size - 0.5) * 2 * HALF_SIZE,
+    };
   };
+}
 
-  // 로그 나선. 굵은 팔 2개 + 옅은 팔 2개, 노이즈로 휘어짐을 불규칙하게 만든다
-  const armAngle = (r: number, arm: number) =>
-    Math.log(Math.max(r, ARM_START) / ARM_START) / Math.tan(ARM_PITCH) +
-    arm * (Math.PI / 2) +
-    noise.noise(r * 0.09, arm * 17.3) * 0.38;
-  const pickArm = () => {
-    const main = Math.random() < 0.72;
-    return (Math.random() < 0.5 ? 0 : 2) + (main ? 0 : 1);
-  };
+// 원반이 평평한 판처럼 보이지 않도록 바깥쪽을 한쪽은 위로, 반대쪽은 아래로 휜다
+const warp = (x: number, z: number) => {
+  const r = Math.hypot(x, z);
+  const bend = Math.max(0, (r - 8) / (HALF_SIZE - 8)) ** 1.5;
+  return Math.sin(Math.atan2(z, x) + 0.6) * bend * WARP + Math.sin(x * 0.21 + 1) * Math.cos(z * 0.17) * r * 0.018;
+};
 
-  const knots = Array.from({ length: KNOT_COUNT }, () => {
-    const r = 5 + Math.random() * 24;
-    const angle = armAngle(r, pickArm()) + (gauss() * 0.9) / r;
-    return { x: Math.cos(angle) * r, z: Math.sin(angle) * r, spread: 0.15 + Math.random() ** 2 * 0.75 };
-  });
+// 은하면 아래쪽 별을 배열 앞에, 위쪽 별을 뒤에 둔다. 그 사이에 먼지띠를 그리면 앞뒤가 생긴다
+export function createStars({ stars }: GalaxyMaps, count: number) {
+  const cloud = createCloud(count);
+  const sample = createSampler(stars, 3);
+  let front = 0;
+  let back = count - 1;
 
   for (let i = 0; i < count; i++) {
-    const type = Math.random();
-    let x = 0;
-    let y = 0;
-    let z = 0;
-    let size = 0;
-    let color: RGB = PALE;
+    let position: number[];
+    let color: number[];
+    let height: number;
+    // 대부분은 잔별, 드물게 크고 밝은 별
+    let size = 0.35 + Math.random() ** 3 * 0.75 + (Math.random() < 0.012 ? Math.random() * 1.3 : 0);
 
-    if (type < 0.11) {
-      // 중심 팽대부: 가운데로 갈수록 짙어지는 살짝 납작한 공 모양
-      const s = 0.6 + Math.random() ** 2 * 3.6;
-      x = gauss() * s * 1.25;
-      y = gauss() * s * 0.6;
-      z = gauss() * s;
-      size = Math.random() * 0.7 + 0.2;
-      color = mix(CORE, PINK, smoothstep(2, 9, Math.hypot(x, z)) * 0.6);
-    } else if (type < 0.82) {
-      // 원반(옅은 배경 별)과 나선팔. 노이즈가 낮은 곳은 먼지띠처럼 비워 둔다
-      const inArm = type > 0.32;
-      let r = 0;
-      for (let tries = 0; tries < 6; tries++) {
-        r = diskRadius();
-        let angle = Math.random() * Math.PI * 2;
-        if (inArm) {
-          // 팔의 안쪽은 또렷하고 바깥쪽은 길게 흩어진다
-          const width = 0.7 + r * 0.075;
-          const offset = gauss() * width;
-          angle = armAngle(r, pickArm()) - (offset > 0 ? offset * 1.7 : offset * 0.8) / Math.max(r, 2);
-        }
-        x = Math.cos(angle) * r;
-        z = Math.sin(angle) * r;
-        const density = smoothstep(-0.4, 0.45, fbm(x * 0.13, z * 0.13));
-        if (Math.random() < 0.12 + density * 0.88) break;
-      }
-      x += gauss() * 0.25;
-      z += gauss() * 0.25;
-      y = gauss() * (0.3 + 0.5 * Math.exp(-r / 6) + r * 0.012);
-      size = Math.random() * (inArm ? 1.0 : 0.7) + 0.2;
-
-      const tint = fbm(x * 0.09 + 40, z * 0.09) * 0.35;
-      color = mix(CORE, PINK, smoothstep(2, 11, r + tint * 8));
-      color = mix(color, PALE, smoothstep(9, 27, r + tint * 22) * (inArm ? 0.85 : 0.6));
-    } else if (type < 0.87) {
-      // 나선팔에 맺힌 성단과 분홍빛 성운
-      const knot = knots[Math.floor(Math.random() * knots.length)];
-      x = knot.x + gauss() * knot.spread;
-      y = gauss() * knot.spread * 0.5;
-      z = knot.z + gauss() * knot.spread;
-      size = Math.random() * 0.9 + 0.3;
-      color = mix(HOT, PALE, Math.random() * 0.5);
+    if (Math.random() < 0.09) {
+      // 중심 팽대부: 새하얀 별이 공 모양으로 모여 있다
+      const spread = 0.35 + Math.random() ** 2.6 * 4.5;
+      height = gauss() * spread * 0.75;
+      position = [gauss() * spread, height, gauss() * spread];
+      color = [1, 0.98, 0.96];
     } else {
-      // 화면 전체에 흩어진 배경 별
-      const r = Math.random() ** 0.7 * 95 + 20;
-      const theta = Math.random() * Math.PI * 2;
-      const cosPhi = Math.random() * 2 - 1;
-      const sinPhi = Math.sqrt(1 - cosPhi * cosPhi);
-      x = r * sinPhi * Math.cos(theta);
-      y = r * sinPhi * Math.sin(theta);
-      z = r * cosPhi;
-      size = Math.random() * 0.5 + 0.1;
+      const { x, z, pixel } = sample();
+      const distance = Math.hypot(x, z);
+      const rgb = [stars.data[pixel], stars.data[pixel + 1], stars.data[pixel + 2]];
+      const peak = Math.max(...rgb);
+      // 중심으로 갈수록 하얗게, 그리고 별마다 조금씩 다른 색
+      const white = Math.min(1, Math.exp(-distance / 5) + Math.random() ** 4 * 0.3);
+      color = rgb.map((channel) => channel / peak + (1 - channel / peak) * white);
+      // 젊은 별과 성운은 얇은 층, 나머지는 두툼한 층
+      const thickness = Math.random() < 0.8 ? 0.16 + distance * 0.005 : 0.6 + distance * 0.025;
+      height = gauss() * (thickness + Math.exp(-distance / 4) * 1.4);
+      position = [x, warp(x, z) + height, z];
+      size *= 0.8 + (peak / 255) * 0.5;
     }
 
-    // 별이 겹치는 중심부는 한 점씩 어둡게 해서 하얗게 뭉개지지 않게 한다
-    const dim = 1 - 0.56 * Math.exp(-Math.hypot(x, y, z) / 2.8);
-
-    positions.set([x, y, z], i * 3);
-    colors.set([color[0] * dim, color[1] * dim, color[2] * dim], i * 3);
-    randomness.set([Math.random(), Math.random(), Math.random()], i * 3);
-    sizes[i] = size;
+    const slot = height < 0 ? front++ : back--;
+    cloud.positions.set(position, slot * 3);
+    cloud.colors.set(color, slot * 3);
+    cloud.sizes[slot] = size;
   }
+  return { cloud, below: front };
+}
 
-  return { positions, colors, randomness, sizes };
+export function createDust({ dust }: GalaxyMaps, count: number) {
+  const cloud = createCloud(count);
+  const sample = createSampler(dust, 1.2);
+  for (let i = 0; i < count; i++) {
+    const { x, z } = sample();
+    cloud.positions.set([x, warp(x, z) + 0.1 + gauss() * 0.18, z], i * 3);
+    // 푸른빛을 더 많이 가려서 뒤쪽 별빛이 붉게 비친다
+    cloud.colors.set([0.6, 0.85, 1], i * 3);
+    cloud.sizes[i] = 0.4 + Math.random() * 0.7;
+  }
+  return cloud;
+}
+
+// 은하를 감싸는 먼 우주의 별
+export function createSky(count: number) {
+  const cloud = createCloud(count);
+  const tints = [[0.72, 0.82, 1], [1, 1, 1], [1, 0.9, 0.78], [1, 0.74, 0.58]];
+  for (let i = 0; i < count; i++) {
+    const cosPhi = Math.random() * 2 - 1;
+    const sinPhi = Math.sqrt(1 - cosPhi * cosPhi);
+    const theta = Math.random() * Math.PI * 2;
+    const r = 120 + Math.random() * 180;
+    cloud.positions.set([r * sinPhi * Math.cos(theta), r * cosPhi, r * sinPhi * Math.sin(theta)], i * 3);
+    cloud.colors.set(tints[Math.floor(Math.random() * tints.length)], i * 3);
+    cloud.sizes[i] = (0.35 + Math.random() ** 8 * 2.2) * (r / 45);
+  }
+  return cloud;
 }

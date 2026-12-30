@@ -14,6 +14,16 @@ function App() {
       
       {/* [3] 아예 최상단에 은하수 배경 배치! (isCustomBg가 true일 때만 렌더링) */}
       {isCustomBg && <GalaxyBackground />}
+      {isCustomBg && (
+        <a
+          href="https://esahubble.org/images/heic0506a/"
+          target="_blank"
+          rel="noreferrer"
+          className="fixed bottom-3 left-20 right-3 md:left-auto md:right-10 z-20 text-right text-[9px] text-white/50 hover:text-white transition-colors"
+        >
+          Galaxy adapted from M51: NASA, ESA, S. Beckwith (STScI), and The Hubble Heritage Team (STScI/AURA) · CC BY 4.0
+        </a>
+      )}
 
       <CodeOverlay />
 
