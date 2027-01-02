@@ -3,6 +3,7 @@ import RotatingBackground from './components/RotatingBackground';
 import CodeOverlay from './components/CodeOverlay';
 // [1] 우리가 만든 은하수 컴포넌트 불러오기
 import GalaxyBackground from './components/GalaxyBackground'; 
+import telescope from './assets/telescope/telescope.webp';
 
 function App() {
   // 배경 모드를 관리하는 상태 (false: 기본 사진, true: 은하수 커스텀 배경)
@@ -21,7 +22,7 @@ function App() {
           rel="noreferrer"
           className="fixed bottom-3 left-20 right-3 md:left-auto md:right-10 z-20 text-right text-[9px] text-white/50 hover:text-white transition-colors"
         >
-          Galaxy adapted from M51: NASA, ESA, S. Beckwith (STScI), and The Hubble Heritage Team (STScI/AURA) · CC BY 4.0
+          Galaxy adapted from M51: NASA, ESA, S. Beckwith (STScI), and The Hubble Heritage Team (STScI/AURA) · CC BY 4.0<span className="hidden md:inline"> · Telescope: NASA</span>
         </a>
       )}
 
@@ -57,6 +58,15 @@ function App() {
           
           {/* [4] Hero 섹션 배경: 은하수 모드가 아닐 때(false)만 사진 배경 렌더링 */}
           {!isCustomBg && <RotatingBackground />}
+
+          {/* 은하수 모드: 오른쪽 위 멀리 제임스 웹 우주망원경이 떠다닌다. 그림의 빛은 은하가 있는 왼쪽 아래에서 온다. 스크롤하면 첫 화면과 함께 올라간다 */}
+          {isCustomBg && (
+            <img
+              src={telescope}
+              alt=""
+              className="telescope absolute top-[max(6rem,13vh)] right-[max(9%,2.25rem)] w-[max(64px,min(7.8vw,15.6vh))] pointer-events-none select-none"
+            />
+          )}
           
           <nav className="h-20 flex items-center px-10 z-20">
   <span className={`text-xs font-semi uppercase tracking-[0.4em] ${isCustomBg ? 'text-white/70' : 'text-white'}`}>

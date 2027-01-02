@@ -38,3 +38,32 @@
 .animate-slide-up {
   animation: slide-up 0.6s ease-out forwards;
 }
+
+/* 제임스 웹 망원경이 무중력으로 떠다닌다.
+   네 가지 움직임의 주기가 서로 달라서 같은 길을 되풀이하는 것처럼 보이지 않는다 */
+.telescope {
+  animation:
+    telescope-sway 19s ease-in-out -7s infinite alternate,
+    telescope-roll 29s ease-in-out -11s infinite alternate,
+    telescope-depth 37s ease-in-out -20s infinite alternate,
+    telescope-bob 13s ease-in-out -4s infinite alternate;
+}
+@keyframes telescope-sway {
+  from { translate: -20% 0; }
+  to { translate: 16% 0; }
+}
+@keyframes telescope-roll {
+  from { rotate: -9deg; }
+  to { rotate: 6deg; }
+}
+@keyframes telescope-depth {
+  from { scale: 0.88; }
+  to { scale: 1.06; }
+}
+@keyframes telescope-bob {
+  from { transform: perspective(26vw) translateY(-15%) rotateY(-16deg) rotateX(5deg); }
+  to { transform: perspective(26vw) translateY(15%) rotateY(14deg) rotateX(-5deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .telescope { animation: none; }
+}
